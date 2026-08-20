@@ -90,6 +90,9 @@ One row per widget:
   city, which date;
 - a **display picker**, if you have more than one screen.
 
+The same page has **Hide all widgets** and your **saved layouts** — see Settings
+below.
+
 ### 3. Arranging widgets on the desktop
 
 Flip on **Edit Widgets** (top right of the window, or the menu bar icon). A
@@ -119,8 +122,9 @@ entirely.
 ### Closing the window doesn't quit
 
 Myow stays in the menu bar and your widgets stay on the desktop. Reopen it from
-the menu bar icon or the Dock. After the first launch it starts quietly in the
-menu bar rather than throwing a window at you every morning.
+the menu bar icon or the Dock. The very first launch walks you through what
+desktop widgets are in three screens; after that it starts quietly in the menu
+bar rather than throwing a window at you every morning.
 
 ---
 
@@ -133,11 +137,15 @@ you say no.
 | Widget | What macOS asks | Why |
 |---|---|---|
 | Now Playing | **Automation** → Spotify / Music | to read the current track and its artwork |
-| Calendar | **Calendars** | to show your next few events |
+| Calendar, Next Meeting | **Calendars** | to show what's coming up |
+| Reminders | **Reminders** | to list what's still open |
 | Picture | **Files and Folders** | only if you pick an image in Desktop, Documents or Downloads |
 
+Nothing else asks for anything. Sun & Moon computes everything locally, Git Repo
+reads a folder you pick yourself, and Quick Launch only opens what you told it to.
+
 If you accidentally denied one, they're all in **System Settings → Privacy &
-Security**, under Automation, Calendars, and Files and Folders.
+Security**, under Automation, Calendars, Reminders, and Files and Folders.
 
 ---
 
@@ -303,6 +311,10 @@ Expected on first launch — right-click the app and choose *Open*. See
 **Now Playing says "Nothing playing" while music is playing.**
 Myow needs Automation permission for Spotify or Music. System Settings → Privacy
 & Security → Automation → Myow.
+
+**Reminders or Next Meeting says it needs access.**
+Grant it in System Settings → Privacy & Security → Reminders (or Calendars) →
+Myow. Every other widget carries on working whether you allow it or not.
 
 **The Picture widget can't read my image.**
 Images in Desktop, Documents or Downloads are protected by macOS. Pick the file
