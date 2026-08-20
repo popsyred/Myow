@@ -57,6 +57,7 @@ enum NetworkWidget {
     static let kind = WidgetKind.of(
         "network", "Network", icon: "arrow.up.arrow.down",
         detail: "Live upload and download speed.",
+        cadence: "Every 5 seconds", category: "Your Mac",
         size: CGSize(width: 190, height: 100),
         model: { NetworkModel() }
     ) { model in

@@ -80,6 +80,7 @@ enum BatteryWidget {
     static let kind = WidgetKind.of(
         "battery", "Battery", icon: "battery.100",
         detail: "Charge level and time remaining. Updates only when power state changes.",
+        cadence: "When your battery changes", category: "Your Mac",
         size: CGSize(width: 180, height: 96),
         model: { BatteryModel() }
     ) { model in

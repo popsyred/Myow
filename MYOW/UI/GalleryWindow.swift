@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The app's main window.
 ///
@@ -29,6 +30,9 @@ struct GalleryWindow: View {
     @State private var editing: WidgetSpec?
     @State private var query = ""
     @State private var reloadToken = 0
+    @State private var layoutName = ""
+    /// Read once: `isFirstRun` is cleared by the time the window is rebuilt.
+    @State private var welcoming = Store.shared.isFirstRun
 
     var body: some View {
         NavigationSplitView {
@@ -63,6 +67,7 @@ struct GalleryWindow: View {
                 reloadToken += 1
             }
         }
+        .sheet(isPresented: $welcoming) { Welcome() }
         .sheet(item: Binding(get: { Store.shared.configuring },
                              set: { Store.shared.configuring = $0 })) {
             WidgetOptions(placement: $0)
@@ -88,15 +93,18 @@ struct GalleryWindow: View {
     private var galleryPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                let builtin = Catalog.builtin.filter(matches)
-                let mine = CustomWidget.installed.filter(matches)
+                // Grouped rather than one wall of fourteen cards: someone
+                // looking for a clock shouldn't have to read every description.
+                let all = (Catalog.builtin + CustomWidget.installed).filter(matches)
 
-                if builtin.isEmpty && mine.isEmpty {
+                if all.isEmpty {
                     ContentUnavailableView.search(text: query)
                         .frame(maxWidth: .infinity, minHeight: 260)
                 } else {
-                    if !builtin.isEmpty { grid(builtin, title: "Built in") }
-                    if !mine.isEmpty { grid(mine, title: "Yours") }
+                    ForEach(Catalog.categories, id: \.self) { category in
+                        let group = all.filter { $0.category == category }
+                        if !group.isEmpty { grid(group, title: category) }
+                    }
                 }
             }
             .padding(20)
@@ -128,10 +136,18 @@ struct GalleryWindow: View {
                     .foregroundStyle(.tint)
                     .frame(width: 30, height: 30)
                     .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(kind.name).font(.system(size: 13, weight: .semibold))
-                    Text("\(Int(kind.size.width)) × \(Int(kind.size.height))")
-                        .font(.system(size: 10)).foregroundStyle(.tertiary).monospacedDigit()
+                    // What it costs you, in words. "Every 15 minutes" answers
+                    // the question people actually have before adding one.
+                    if !kind.cadence.isEmpty {
+                        HStack(spacing: 3) {
+                            Image(systemName: Self.cadenceIcon(kind.cadence))
+                                .font(.system(size: 8))
+                            Text(kind.cadence).font(.system(size: 10))
+                        }
+                        .foregroundStyle(kind.cadence.hasPrefix("Live") ? Color.orange : Color.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -156,6 +172,8 @@ struct GalleryWindow: View {
                     .controlSize(.small)
                 }
                 Spacer(minLength: 0)
+                Text("\(Int(kind.size.width)) × \(Int(kind.size.height))")
+                    .font(.system(size: 10)).foregroundStyle(.tertiary).monospacedDigit()
             }
         }
         .padding(13)
@@ -166,6 +184,14 @@ struct GalleryWindow: View {
         .overlay {
             RoundedRectangle(cornerRadius: 11).strokeBorder(.separator, lineWidth: 1)
         }
+    }
+
+    /// A clock face only makes sense for something that runs on a clock. The
+    /// event-driven widgets are the cheap ones, and shouldn't look timed.
+    private static func cadenceIcon(_ cadence: String) -> String {
+        if cadence.hasPrefix("Live") { return "bolt.fill" }
+        if cadence.hasPrefix("Every") { return "clock" }
+        return "arrow.triangle.2.circlepath"
     }
 
     // MARK: - My widgets
@@ -206,6 +232,7 @@ struct GalleryWindow: View {
             }
 
             SwiftUI.Section {
+                Button("Install from a file…") { installWidget() }
                 Button("Open widgets folder") { NSWorkspace.shared.open(CustomWidget.folder) }
                 Button("Reload from disk") {
                     CustomWidget.reload()
@@ -220,6 +247,27 @@ struct GalleryWindow: View {
         .id(reloadToken)
     }
 
+    /// Installing is just a copy into the widgets folder — but doing it through
+    /// a button means nobody has to find that folder to accept a shared widget.
+    private func installWidget() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose one or more widget .json files"
+        guard panel.runModal() == .OK else { return }
+
+        for url in panel.urls {
+            // Decode before copying: a file that isn't a widget should say so
+            // rather than sit in the folder being silently ignored.
+            guard let data = try? Data(contentsOf: url),
+                  let spec = try? JSONDecoder().decode(WidgetSpec.self, from: data) else { continue }
+            CustomWidget.save(spec)
+        }
+        reloadToken += 1
+    }
+
     private func newWidget() {
         editing = WidgetSpec(id: "", name: "",
                              view: [.init(text: "{{value}}", size: 24, weight: "bold")])
@@ -231,12 +279,15 @@ struct GalleryWindow: View {
         Form {
             SwiftUI.Section {
                 Toggle("Edit mode", isOn: editBinding)
+                Toggle("Hide all widgets", isOn: Binding(
+                    get: { Store.shared.hidden },
+                    set: { Store.shared.hidden = $0 }))
             } footer: {
                 Text("Every widget gets a toolbar and a resize corner on the desktop. Drag to move; widgets snap to each other and to an 8pt grid — hold ⌘ to place freely.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            SwiftUI.Section("Placed") {
+            SwiftUI.Section {
                 if Store.shared.placements.isEmpty {
                     Text("Nothing placed yet. Add something from the Gallery.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -244,7 +295,24 @@ struct GalleryWindow: View {
                 ForEach(Store.shared.placements) { placement in
                     row(for: placement)
                 }
+            } header: {
+                // Two bare number fields and a percentage told the user nothing
+                // about what they were for. The widths here match `row(for:)`.
+                HStack(spacing: 10) {
+                    Text("Placed").frame(maxWidth: .infinity, alignment: .leading)
+                    if NSScreen.screens.count > 1 {
+                        Text("Display").frame(width: 140, alignment: .center)
+                    }
+                    Text("Width × Height").frame(width: 128, alignment: .center)
+                    Text("Text size").frame(width: 76, alignment: .center)
+                    Color.clear.frame(width: 46)
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+                .textCase(nil)
             }
+
+            layouts
         }
         .formStyle(.grouped)
     }
@@ -315,6 +383,42 @@ struct GalleryWindow: View {
             .monospacedDigit()
     }
 
+    // MARK: - Saved layouts
+
+    @ViewBuilder private var layouts: some View {
+        SwiftUI.Section {
+            HStack {
+                TextField("Name this arrangement", text: $layoutName)
+                    .textFieldStyle(.roundedBorder)
+                Button("Save current") {
+                    Store.shared.saveLayout(named: layoutName)
+                    layoutName = ""
+                    reloadToken += 1
+                }
+                .disabled(layoutName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            ForEach(Store.shared.savedLayouts, id: \.self) { name in
+                HStack(spacing: 10) {
+                    Image(systemName: "square.grid.2x2").foregroundStyle(.tint).frame(width: 18)
+                    Text(name)
+                    Spacer()
+                    Button("Use") { Store.shared.applyLayout(named: name) }
+                    Button(role: .destructive) {
+                        Store.shared.deleteLayout(named: name)
+                        reloadToken += 1
+                    } label: { Image(systemName: "trash") }
+                        .buttonStyle(.borderless)
+                }
+            }
+        } header: {
+            Text("Saved layouts")
+        } footer: {
+            Text("Save the widgets you have out now, then switch back to them later — useful when a laptop desk and a docked desk want different things.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .id(reloadToken)
+    }
+
     /// Text scale is separate from the frame: resizing reflows a widget, this
     /// makes what's inside it bigger. Presets rather than a slider, so a row
     /// stays a row.
@@ -337,8 +441,8 @@ struct GalleryWindow: View {
             Label("\(Int(placement.textScale * 100))%", systemImage: "textformat.size")
         }
         .menuStyle(.borderlessButton)
-        .fixedSize()
-        .help("Scale the widget's text and icons")
+        .frame(width: 76, alignment: .center)
+        .help("Make the text and icons inside this widget bigger or smaller")
     }
 
     // MARK: - Settings
@@ -363,37 +467,80 @@ struct GalleryWindow: View {
                             .frame(width: 44, alignment: .trailing)
                     }
                 }
+                LabeledContent("Card solidity") {
+                    HStack(spacing: 10) {
+                        Slider(value: Binding(get: { Theme.shared.cardOpacity },
+                                              set: { Theme.shared.cardOpacity = $0 }),
+                               in: 0.35...1)
+                            .frame(width: 220)
+                        Text(Theme.shared.cardOpacity.formatted(.percent.precision(.fractionLength(0))))
+                            .monospacedDigit().foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+                LabeledContent("Corner rounding") {
+                    HStack(spacing: 10) {
+                        Slider(value: Binding(get: { Theme.shared.radius },
+                                              set: { Theme.shared.radius = $0 }),
+                               in: 4...28, step: 1)
+                            .frame(width: 220)
+                        Text("\(Int(Theme.shared.radius))")
+                            .monospacedDigit().foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
             } header: {
                 Text("Appearance")
             } footer: {
-                Text("Raise this if the smaller grey labels are hard to read against your wallpaper.")
+                Text("Contrast helps when small grey labels fight your wallpaper. Lower the card solidity to let more of the wallpaper through.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
             SwiftUI.Section {
-                LabeledContent("Scheduler",
-                               value: Scheduler.shared.running ? "Running" : "Suspended")
-                LabeledContent("Wakeups", value: "\(Scheduler.shared.wakeups)")
-                LabeledContent("Widgets", value: "\(Store.shared.placements.count)")
+                // "Scheduler: Suspended / Wakeups: 2415" is a developer's view of
+                // the app. What someone actually wants to know is whether it is
+                // costing them anything right now.
+                HStack(spacing: 12) {
+                    Image(systemName: Scheduler.shared.running ? "bolt.fill" : "moon.zzz.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Scheduler.shared.running ? Color.green : Color.secondary)
+                        .frame(width: 24)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Scheduler.shared.running
+                             ? "Keeping \(Store.shared.placements.count) widgets up to date"
+                             : "Resting — nothing is running")
+                            .font(.system(size: 13, weight: .medium))
+                        Text(Scheduler.shared.running
+                             ? "Widgets that update at the same rate wake up together, once."
+                             : "Your desktop is hidden, locked or asleep, so Myow stopped completely.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 2)
             } header: {
-                Text("Performance")
-            } footer: {
-                Text(Scheduler.shared.running
-                     ? "Every widget on the same cadence shares one wakeup."
-                     : "The desktop is covered, locked or asleep — nothing is ticking.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Battery")
             }
 
             if !Store.shared.placements.isEmpty {
                 SwiftUI.Section {
-                    ForEach(measurements) { row in
-                        LabeledContent(row.name) {
-                            Text("\(row.ticks) refreshes · \(row.averageMS, format: .number.precision(.fractionLength(2))) ms")
-                                .monospacedDigit().foregroundStyle(.secondary)
+                    DisclosureGroup("What each widget costs") {
+                        LabeledContent("Total wakeups since launch",
+                                       value: "\(Scheduler.shared.wakeups)")
+                            .monospacedDigit()
+                        ForEach(measurements) { row in
+                            LabeledContent(row.name) {
+                                Text("\(row.ticks) refreshes · \(row.averageMS, format: .number.precision(.fractionLength(2))) ms")
+                                    .monospacedDigit().foregroundStyle(.secondary)
+                            }
                         }
+                        // Inside the disclosure: a caveat about a table you
+                        // can't see is just noise.
+                        Text("Elapsed time, not CPU. Widgets that fetch from the internet — Weather, GitHub — spend nearly all of it waiting for a reply.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                } header: {
-                    Text("Time per refresh")
                 } footer: {
                     // Being precise matters here: this is wall time around an
                     // async refresh, so a widget that fetches from the network

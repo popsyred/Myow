@@ -261,6 +261,7 @@
 				INFOPLIST_KEY_LSUIElement = NO;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Myow reads the current track from Spotify and Music to show album artwork.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Myow shows your upcoming events in the calendar widget.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Myow shows your open reminders in the reminders widget.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -297,6 +298,7 @@
 				INFOPLIST_KEY_LSUIElement = NO;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Myow reads the current track from Spotify and Music to show album artwork.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Myow shows your upcoming events in the calendar widget.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Myow shows your open reminders in the reminders widget.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -42,6 +42,7 @@ enum CountdownWidget {
     static let kind = WidgetKind.of(
         "countdown", "Countdown", icon: "calendar.badge.clock",
         detail: "Days until a date you choose. Costs nothing — it's just arithmetic.",
+        cadence: "Every 15 minutes", category: "Time",
         size: CGSize(width: 190, height: 110),
         model: { CountdownModel() }
     ) { model in

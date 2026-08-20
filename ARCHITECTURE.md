@@ -4,7 +4,7 @@ Myow puts native widgets on the macOS desktop. This document explains the whole
 thing — the shape of the app, why each piece is built the way it is, and what you
 need to know to add a widget of your own.
 
-Roughly 4,500 lines of Swift, no dependencies, no webviews, no subprocesses.
+Roughly 6,500 lines of Swift, no dependencies, no webviews, no subprocesses.
 
 ---
 
@@ -59,18 +59,20 @@ MYOW/
 │   ├── Store.swift          Placements, persistence, multi-display reconciliation
 │   ├── Widget.swift         WidgetModel, WidgetKind, Catalog, Metrics
 │   ├── DesktopWindow.swift  The desktop panel, click-through, edit mode
-│   ├── Theme.swift          Text colours with a user-adjustable contrast
+│   ├── Theme.swift          Text contrast, card solidity, corner radius
 │   └── FolderWatcher.swift  FSEvents wrapper, used by Picture and Claude
 ├── UI/
 │   ├── GalleryWindow.swift  The app window: gallery, my widgets, on desktop, settings
 │   ├── WidgetBuilder.swift  Visual editor for JSON widgets, with live preview
 │   ├── WidgetOptions.swift  Per-placement options sheet
-│   └── WidgetChrome.swift   The card: material, rim, shadow
+│   ├── WidgetChrome.swift   The card: material, rim, shadow
+│   └── Welcome.swift        The three first-run screens
 └── Widgets/                 One file per built-in widget kind
 ```
 
 `Widgets/` files are self-contained: a model, a view, and a `WidgetKind`
-registration. Nothing else in the app knows what a Clock is.
+registration. Nothing else in the app knows what a Clock is. Twenty-four of them
+ship in the box.
 
 ---
 
@@ -504,7 +506,7 @@ Everything in the README's table is measured on this machine, not estimated:
   divided by wall time. Long enough that startup and one-off fetches don't
   distort it.
 - **Memory** — RSS after the layout has settled, for three layouts: empty
-  (71 MB), 14 copies of one kind (91 MB), and one of every kind (196 MB). The gap
+  (71 MB), 14 copies of one kind (91 MB), and 14 different kinds (196 MB). The gap
   between the last two is the honest part — an extra copy of a kind you already
   use costs ~1.5 MB, but each new *kind* pulls in the frameworks it needs.
 - **Hotspots** — `sample <pid>`, read as a call graph. That is how the Disk

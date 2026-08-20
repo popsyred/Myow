@@ -7,6 +7,11 @@ import SwiftUI
 struct WidgetBuilder: View {
     @Environment(\.dismiss) private var dismiss
 
+    /// One long form asked for everything at once. Three short steps ask for
+    /// one thing at a time, with the preview visible throughout.
+    @State private var step = 0
+    private static let steps = ["Name it", "Get the data", "Make it look right"]
+
     @State private var spec: WidgetSpec
     @State private var testValue = "—"
     @State private var testing = false
@@ -38,10 +43,18 @@ struct WidgetBuilder: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 16) {
                 Text(isNew ? "New Widget" : "Edit \(spec.name)")
                     .font(.title3.weight(.semibold))
                 Spacer()
+                Picker("", selection: $step) {
+                    ForEach(Self.steps.indices, id: \.self) { i in
+                        Text("\(i + 1). \(Self.steps[i])").tag(i)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 400)
             }
             .padding(16)
 
@@ -62,9 +75,24 @@ struct WidgetBuilder: View {
                 }
                 Spacer()
                 Button("Cancel") { dismiss() }
-                Button("Save") { save() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(spec.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                if step > 0 {
+                    Button("Back") { step -= 1 }
+                }
+                if step < Self.steps.count - 1 {
+                    Button("Next") { step += 1 }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(step == 0 && spec.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                // Saving stays available from any step once it has a name, so
+                // this doesn't force anyone through all three.
+                let named = !spec.name.trimmingCharacters(in: .whitespaces).isEmpty
+                if step < Self.steps.count - 1 {
+                    Button("Save") { save() }.disabled(!named)
+                } else {
+                    Button("Save") { save() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!named)
+                }
             }
             .padding(16)
         }
@@ -76,7 +104,7 @@ struct WidgetBuilder: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                group("Basics") {
+                group("Basics", step: 0) {
                     labelled("Name") { TextField("GitHub Stars", text: $spec.name) }
                     labelled("Description") { TextField("What it shows", text: $spec.detail) }
                     labelled("Icon") {
@@ -94,7 +122,7 @@ struct WidgetBuilder: View {
                     }
                 }
 
-                group("Appearance") {
+                group("Appearance", step: 2) {
                     labelled("Align") {
                         Picker("", selection: Binding(
                             get: { spec.align ?? "leading" },
@@ -122,7 +150,7 @@ struct WidgetBuilder: View {
                         .font(.system(size: 10)).foregroundStyle(.tertiary)
                 }
 
-                group("Where the data comes from") {
+                group("Where the data comes from", step: 1) {
                     Picker("", selection: Binding(
                         get: { sourceKind },
                         set: { setSource($0) })) {
@@ -176,7 +204,7 @@ struct WidgetBuilder: View {
                     }
                 }
 
-                group("Layout") {
+                group("Layout", step: 2) {
                     ForEach(spec.view.indices, id: \.self) { index in
                         rowEditor(index)
                     }
@@ -468,11 +496,15 @@ struct WidgetBuilder: View {
 
     // MARK: - Layout helpers
 
-    private func group<Content: View>(_ title: String,
+    private func group<Content: View>(_ title: String, step: Int? = nil,
                                       @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(size: 12, weight: .semibold))
-            content()
+        Group {
+            if step == nil || step == self.step {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).font(.system(size: 12, weight: .semibold))
+                    content()
+                }
+            }
         }
     }
 

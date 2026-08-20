@@ -40,6 +40,7 @@ enum DiskWidget {
     static let kind = WidgetKind.of(
         "disk", "Disk", icon: "internaldrive",
         detail: "Free space on your startup disk.",
+        cadence: "Every 15 minutes", category: "Your Mac",
         size: CGSize(width: 200, height: 100),
         model: { DiskModel() }
     ) { model in

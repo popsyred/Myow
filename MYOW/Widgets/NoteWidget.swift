@@ -31,6 +31,7 @@ enum NoteWidget {
     static let kind = WidgetKind.of(
         "note", "Note", icon: "note.text",
         detail: "A sticky note. Type in edit mode.",
+        cadence: "Only when you type", category: "Info",
         size: CGSize(width: 220, height: 150),
         interactive: true,
         model: { NoteModel() }

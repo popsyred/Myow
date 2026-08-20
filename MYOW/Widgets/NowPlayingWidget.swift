@@ -30,6 +30,7 @@ final class NowPlayingModel: WidgetModel {
     /// the flicker every 30 seconds.
     private var artworkKey = ""
     private var tokens: [NSObjectProtocol] = []
+    private var confirmation: Task<Void, Never>?
 
     /// One second while something is playing, so the elapsed time counts in real
     /// time rather than jumping in steps. Paused, it drops to `.never` and stops
@@ -142,19 +143,30 @@ final class NowPlayingModel: WidgetModel {
     override func stop() {
         tokens.forEach(DistributedNotificationCenter.default().removeObserver)
         tokens.removeAll()
+        confirmation?.cancel()
+        confirmation = nil
     }
 
     // MARK: - Controls
 
     func playPause() {
-        setPlaying(!playing)      // optimistic; the notification corrects it
+        setPlaying(!playing)      // optimistic; `confirm()` settles it
         positionAtUpdate = elapsed
         positionStamp = Date()
         send("playpause")
     }
 
-    func next() { send("next track") }
-    func previous() { send("previous track") }
+    func next() { skip("next track") }
+    func previous() { skip("previous track") }
+
+    /// Zero the bar immediately so it doesn't briefly show the previous track's
+    /// progress against the new track's length.
+    private func skip(_ command: String) {
+        positionAtUpdate = 0
+        positionStamp = Date()
+        now = positionStamp
+        send(command)
+    }
 
     /// Assign only on a real change. Writing an identical value to an
     /// `@Observable` property still invalidates the view.
@@ -171,12 +183,36 @@ final class NowPlayingModel: WidgetModel {
     }
 
     private func send(_ command: String) {
-        let app = source == "Music" ? "Music" : "Spotify"
+        // Whichever player is actually open. `source` is empty until a track has
+        // been read once, and defaulting that to Spotify sent an Apple Music
+        // listener's clicks to an app they weren't using — launching it, even.
+        guard let app = source.isEmpty ? runningPlayer() : source else { return }
+
         Task.detached(priority: .userInitiated) {
             // Discarded explicitly: the descriptor it returns isn't Sendable, and
             // letting it be the closure's result makes the Task carry it out.
             _ = NSAppleScript(source: "tell application \"\(app)\" to \(command)")?
                 .executeAndReturnError(nil)
+        }
+        confirm()
+    }
+
+    /// Read the player's real state back after a command instead of trusting it.
+    ///
+    /// Both players are unreliable here in different ways: a skip notification
+    /// often carries the track that just *ended* rather than the one starting,
+    /// and a pause notification is sometimes not posted at all. Neither is
+    /// self-correcting, because pausing drops the widget to `.never` and no tick
+    /// ever comes to notice. Two reads: one for the quick case, one after the
+    /// player has settled on the new track.
+    private func confirm() {
+        confirmation?.cancel()
+        confirmation = Task { @MainActor [weak self] in
+            for delay in [250, 800] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled, let self else { return }
+                self.adoptCurrentTrack()
+            }
         }
     }
 
@@ -231,6 +267,7 @@ enum NowPlayingWidget {
     static let kind = WidgetKind.of(
         "nowplaying", "Now Playing", icon: "music.note",
         detail: "Current track from Spotify or Music, with play, skip and a progress bar.",
+        cadence: "Live while music plays", category: "Media",
         size: CGSize(width: 300, height: 152),
         interactive: true,
         model: { NowPlayingModel() }

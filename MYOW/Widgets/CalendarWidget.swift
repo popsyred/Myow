@@ -74,6 +74,7 @@ enum CalendarWidget {
     static let kind = WidgetKind.of(
         "calendar", "Calendar", icon: "calendar",
         detail: "Your next few events. Reloads when the calendar changes, not on a timer.",
+        cadence: "When your calendar changes", category: "Time",
         size: CGSize(width: 250, height: 140),
         model: { CalendarModel() }
     ) { model in

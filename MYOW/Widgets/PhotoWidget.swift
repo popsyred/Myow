@@ -186,6 +186,7 @@ enum PhotoWidget {
     static let kind = WidgetKind.of(
         "photo", "Picture", icon: "photo",
         detail: "One picture, or a slideshow from a folder. The widget takes the shape of the image.",
+        cadence: "Only when you change it", category: "Media",
         size: CGSize(width: 260, height: 180),
         bare: true,
         model: { PhotoModel() }

@@ -92,6 +92,7 @@ enum GitHubWidget {
     static let kind = WidgetKind.of(
         "github", "GitHub", icon: "chevron.left.forwardslash.chevron.right",
         detail: "A GitHub profile: repositories, followers and total stars. No token needed.",
+        cadence: "Every 15 minutes", category: "Info",
         size: CGSize(width: 250, height: 130),
         model: { GitHubModel() }
     ) { model in

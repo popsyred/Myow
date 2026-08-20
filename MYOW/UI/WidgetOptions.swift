@@ -31,6 +31,13 @@ struct WidgetOptions: View {
             case "countdown": countdown
             case "worldclock": worldClock
             case "github":  github
+            case "timer":   timer
+            case "sun":     sun
+            case "feed":    feed
+            case "git":     git
+            case "launch":  launch
+            case "dayprogress": dayProgress
+            case "habit":   habit
             default:
                 Text("This widget has nothing to configure.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -227,6 +234,129 @@ struct WidgetOptions: View {
     }
 
     // MARK: - Bits
+
+    // MARK: - Quick Launch
+
+    @ViewBuilder private var launch: some View {
+        field("Title", "Open", key: "title")
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Shortcuts").font(.system(size: 11)).foregroundStyle(.secondary)
+            TextEditor(text: Binding(
+                get: { placement.options["links"] ?? LaunchModel.defaults },
+                set: { placement.options["links"] = $0 }))
+                .font(.system(size: 11, design: .monospaced))
+                .frame(height: 96)
+                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.separator))
+        }
+        Text("One per line: name | address | icon. The address can be a web link, an app, or a folder. The icon is an SF Symbol name and is optional.")
+            .font(.system(size: 11)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Day progress
+
+    @ViewBuilder private var dayProgress: some View {
+        field("Label", "Workday", key: "label")
+        HStack {
+            Text("Hours").font(.system(size: 11)).foregroundStyle(.secondary)
+                .frame(width: 90, alignment: .leading)
+            TextField("9", text: Binding(
+                get: { placement.options["start"] ?? "9" },
+                set: { placement.options["start"] = $0 }))
+                .textFieldStyle(.roundedBorder).frame(width: 50)
+            Text("to").font(.system(size: 11)).foregroundStyle(.secondary)
+            TextField("18", text: Binding(
+                get: { placement.options["end"] ?? "18" },
+                set: { placement.options["end"] = $0 }))
+                .textFieldStyle(.roundedBorder).frame(width: 50)
+            Text("(24-hour clock)").font(.system(size: 11)).foregroundStyle(.tertiary)
+        }
+    }
+
+    // MARK: - Habit
+
+    @ViewBuilder private var habit: some View {
+        field("Habit", "Read", key: "label")
+        Text("Click the circle on the widget to mark today. The ticked days are stored with the widget, so they survive a restart.")
+            .font(.system(size: 11)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Timer
+
+    @ViewBuilder private var timer: some View {
+        HStack {
+            Text("Length").font(.system(size: 11)).foregroundStyle(.secondary)
+                .frame(width: 90, alignment: .leading)
+            TextField("25", text: Binding(
+                get: { placement.options["minutes"] ?? "25" },
+                set: { placement.options["minutes"] = $0 }))
+                .textFieldStyle(.roundedBorder).frame(width: 60)
+            Text("minutes").font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        HStack(spacing: 6) {
+            ForEach([5, 15, 25, 45], id: \.self) { minutes in
+                Button("\(minutes)m") { placement.options["minutes"] = "\(minutes)" }
+                    .controlSize(.small)
+            }
+        }
+        Text("The timer only ticks while it is running. Stopped, it costs nothing.")
+            .font(.system(size: 11)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Sun & Moon
+
+    @ViewBuilder private var sun: some View {
+        field("Place", "Paris", key: "place")
+        HStack {
+            Text("Latitude").font(.system(size: 11)).foregroundStyle(.secondary)
+                .frame(width: 90, alignment: .leading)
+            TextField("48.8566", text: Binding(
+                get: { placement.options["lat"] ?? "48.8566" },
+                set: { placement.options["lat"] = $0 }))
+                .textFieldStyle(.roundedBorder).frame(width: 90)
+            Text("Longitude").font(.system(size: 11)).foregroundStyle(.secondary)
+            TextField("2.3522", text: Binding(
+                get: { placement.options["lon"] ?? "2.3522" },
+                set: { placement.options["lon"] = $0 }))
+                .textFieldStyle(.roundedBorder).frame(width: 90)
+        }
+        Text("Sunrise, sunset and the moon phase are all calculated locally — this widget never touches the network.")
+            .font(.system(size: 11)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Headlines
+
+    @ViewBuilder private var feed: some View {
+        field("Title", "News", key: "title")
+        field("Feed address", "https://example.com/feed.xml", key: "url")
+        Text("Any RSS or Atom feed. Most sites publish one at /feed, /rss or /atom.xml.")
+            .font(.system(size: 11)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Git
+
+    @ViewBuilder private var git: some View {
+        pathRow(title: "Repository", value: placement.options["path"] ?? "Not chosen") {
+            chooseRepository()
+        }
+        Text("Watched with the file system, not polled — a repository you aren't touching costs nothing.")
+            .font(.system(size: 11)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func chooseRepository() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a git repository"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        placement.options["path"] = url.path
+    }
 
     private func field(_ title: String, _ placeholder: String, key: String) -> some View {
         HStack {

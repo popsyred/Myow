@@ -191,6 +191,7 @@ enum ClaudeWidget {
     static let kind = WidgetKind.of(
         "claude", "Claude Session", icon: "sparkles",
         detail: "Tokens, cost and session countdown from your Claude Code transcripts.",
+        cadence: "As you use Claude Code", category: "Info",
         size: CGSize(width: 240, height: 140),
         model: { ClaudeModel() }
     ) { model in

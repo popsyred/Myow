@@ -16,6 +16,7 @@ enum ClockWidget {
     static let kind = WidgetKind.of(
         "clock", "Clock", icon: "clock",
         detail: "Time and date. Updates on the minute.",
+        cadence: "Every minute", category: "Time",
         size: CGSize(width: 200, height: 110),
         model: { ClockModel() }
     ) { model in

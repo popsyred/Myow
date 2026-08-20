@@ -281,12 +281,25 @@ enum CustomWidget {
             WidgetKind.of(
                 spec.id, spec.name, icon: spec.icon,
                 detail: spec.detail.isEmpty ? "Custom widget" : spec.detail,
+                cadence: spec.refresh > 0 ? Self.spoken(spec.refresh) : "Never — it stays put",
+                category: "Yours",
                 size: CGSize(width: spec.width, height: spec.height),
                 custom: true,
                 bare: spec.bare ?? false,
                 model: { CustomModel(spec: spec) },
                 view: { CustomWidgetView(model: $0) }
             )
+        }
+    }
+
+    /// Seconds turned into something a person would say.
+    static func spoken(_ seconds: Int) -> String {
+        switch seconds {
+        case ..<60:   "Every \(seconds) seconds"
+        case 60:      "Every minute"
+        case ..<3600: "Every \(seconds / 60) minutes"
+        case 3600:    "Every hour"
+        default:      "Every \(seconds / 3600) hours"
         }
     }
 

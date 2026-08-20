@@ -58,6 +58,13 @@ struct WidgetKind: Identifiable {
     let icon: String
     /// One line shown under the name in the gallery.
     let detail: String
+    /// How often it updates, in words rather than seconds — "Every minute",
+    /// "When your battery changes". The gallery shows this instead of making
+    /// someone guess what a widget will cost them.
+    let cadence: String
+    /// Which gallery group it belongs to. Fourteen cards in one grid is a wall;
+    /// four short groups can be scanned.
+    let category: String
     let size: CGSize
     /// True for user-authored JSON widgets, so the gallery can offer edit/delete.
     let custom: Bool
@@ -77,6 +84,8 @@ struct WidgetKind: Identifiable {
         _ name: String,
         icon: String,
         detail: String = "",
+        cadence: String = "",
+        category: String = "Other",
         size: CGSize = CGSize(width: 220, height: 120),
         custom: Bool = false,
         interactive: Bool = false,
@@ -84,7 +93,8 @@ struct WidgetKind: Identifiable {
         model: @escaping @MainActor () -> M,
         @ViewBuilder view: @escaping @MainActor (M) -> V
     ) -> WidgetKind {
-        WidgetKind(id: id, name: name, icon: icon, detail: detail, size: size,
+        WidgetKind(id: id, name: name, icon: icon, detail: detail,
+                   cadence: cadence, category: category, size: size,
                    custom: custom, interactive: interactive, bare: bare,
                    make: model,
                    view: { AnyView(view($0 as! M)) })
@@ -112,12 +122,27 @@ enum Catalog {
         CountdownWidget.kind,
         WorldClockWidget.kind,
         GitHubWidget.kind,
+        TimerWidget.kind,
+        SunWidget.kind,
+        RemindersWidget.kind,
+        NextMeetingWidget.kind,
+        FeedWidget.kind,
+        GitWidget.kind,
+        AccessoryWidget.kind,
+        LaunchWidget.kind,
+        DayProgressWidget.kind,
+        HabitWidget.kind,
     ]
 
     /// Kinds with something to configure per placement. Lived in the gallery
     /// before; the desktop toolbar needs it too, so it belongs here.
+    /// Gallery groups, in the order they are shown.
+    static let categories = ["Time", "Productivity", "Media", "Your Mac", "Info", "Yours", "Other"]
+
     static let configurable: Set<String> =
-        ["photo", "weather", "note", "countdown", "worldclock", "github"]
+        ["photo", "weather", "note", "countdown", "worldclock", "github",
+         "timer", "sun", "feed", "git",
+         "launch", "dayprogress", "habit"]
 
     private static var ordered: [WidgetKind] = []
     private static var index: [String: WidgetKind] = [:]

@@ -18,6 +18,9 @@ struct MYOWApp: App {
                     // Dragging widgets needs real clicks, so the app must be active.
                     if editing { NSApp.activate(ignoringOtherApps: true) }
                 }))
+            Toggle("Hide Widgets", isOn: Binding(
+                get: { Store.shared.hidden },
+                set: { Store.shared.hidden = $0 }))
             Divider()
             Button("Quit Myow") { NSApp.terminate(nil) }
         }

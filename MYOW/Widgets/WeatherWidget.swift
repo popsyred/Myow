@@ -75,6 +75,7 @@ enum WeatherWidget {
     static let kind = WidgetKind.of(
         "weather", "Weather", icon: "cloud.sun",
         detail: "Current conditions from Open-Meteo. No API key needed.",
+        cadence: "Every 15 minutes", category: "Info",
         size: CGSize(width: 190, height: 110),
         model: { WeatherModel() }
     ) { model in

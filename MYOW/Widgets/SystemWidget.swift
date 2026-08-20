@@ -70,6 +70,7 @@ enum SystemWidget {
     static let kind = WidgetKind.of(
         "system", "System", icon: "cpu",
         detail: "CPU and memory use, read straight from the kernel.",
+        cadence: "Every 5 seconds", category: "Your Mac",
         size: CGSize(width: 200, height: 110),
         model: { SystemModel() }
     ) { model in

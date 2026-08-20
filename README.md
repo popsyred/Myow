@@ -18,8 +18,8 @@
 
 Myow puts widgets on your desktop — the wallpaper layer, under every window, the
 same place Apple's own desktop widgets live. Music, weather, calendar, battery,
-your Claude Code usage, a photo, a countdown. Fourteen to choose from, and you
-can build your own without writing any Swift.
+your Claude Code usage, a photo, a countdown, a timer you can actually click.
+Twenty-four to choose from, and you can build your own without writing any Swift.
 
 It behaves like part of the system: clicks pass through to the desktop, widgets
 disappear in Mission Control instead of floating over it, and they remember which
@@ -105,9 +105,16 @@ shows the exact position or size while you drag. Hit **Done** when you're happy.
 
 ### 4. Settings
 
-Launch at login, a text-contrast slider for when a bright wallpaper washes out
-the smaller grey labels, and a live performance readout — how many times each
-widget has refreshed, and what each refresh costs.
+Launch at login, and three sliders for how widgets look: text contrast for when a
+bright wallpaper washes out small grey labels, card solidity to let more
+wallpaper through, and corner rounding. Plus a plain-language readout of whether
+Myow is doing anything at all right now.
+
+**Saved layouts** live on the On Desktop page: keep the arrangement you have out
+now and switch back to it later, which is handy when a docked desk and a laptop
+desk want different things. The menu bar also has **Hide Widgets**, for screen
+sharing or when you just want the desktop back — hidden widgets stop running
+entirely.
 
 ### Closing the window doesn't quit
 
@@ -136,21 +143,53 @@ Security**, under Automation, Calendars, and Files and Folders.
 
 ## The widgets
 
+**Time**
+
 | Widget | What it shows | How it updates |
 |---|---|---|
 | **Clock** | Time and date | every minute |
-| **Now Playing** | Current track, artwork, play/skip, progress bar | pushed by Spotify or Music; counts seconds while playing |
-| **Claude Session** | Tokens, cost and session countdown from Claude Code | watches `~/.claude` for changes |
+| **World Clock** | The time in another city | every minute |
+| **Calendar** | Your next few events | when your calendar changes |
+| **Next Meeting** | The next thing, and how long you have | every minute |
+| **Reminders** | Open reminders, overdue ones in red | when your reminders change |
+| **Countdown** | Days until a date you choose | pure arithmetic |
+| **Timer** | A countdown you start from the desktop | live while running, nothing when stopped |
+
+**Productivity**
+
+| Widget | What it shows | How it updates |
+|---|---|---|
+| **Quick Launch** | One-click shortcuts to sites, apps or folders | never — it just sits there |
+| **Day Progress** | How much of your working day is left | every 5 min |
+| **Habit** | Tick off a daily habit, keep the streak | only when you tick it |
+
+**Media**
+
+| Widget | What it shows | How it updates |
+|---|---|---|
+| **Now Playing** | Track, artwork, play/skip, progress bar | pushed by Spotify or Music; counts seconds while playing |
+| **Picture** | One photo, or a slideshow from a folder | never, or on your interval |
+
+**Your Mac**
+
+| Widget | What it shows | How it updates |
+|---|---|---|
 | **System** | CPU and memory, read straight from the kernel | every 5 s |
 | **Battery** | Charge and time remaining | only when the power state changes |
-| **Picture** | One photo, or a slideshow from a folder | never, or on your interval |
-| **Weather** | Current conditions, no API key needed | every 15 min |
-| **Calendar** | Your next few events | when your calendar changes |
+| **Accessories** | Battery of your wireless mouse, keyboard, trackpad | every 15 min |
 | **Disk** | Free space on the startup disk | every 15 min |
 | **Network** | Live upload and download speed | every 5 s |
+
+**Info**
+
+| Widget | What it shows | How it updates |
+|---|---|---|
+| **Weather** | Current conditions, no API key needed | every 15 min |
+| **Sun & Moon** | Sunrise, sunset, moon phase — computed locally | every 15 min |
+| **Headlines** | The latest items from any RSS or Atom feed | every 15 min |
 | **GitHub** | A profile's repos, followers and stars | every 15 min |
-| **Countdown** | Days until a date you choose | pure arithmetic |
-| **World Clock** | The time in another city | every minute |
+| **Git Repo** | Branch and uncommitted changes, watched not polled | when the files change |
+| **Claude Session** | Tokens, cost and session countdown from Claude Code | watches `~/.claude` for changes |
 | **Note** | A sticky note you type into | — |
 
 The Picture widget takes the **shape of your image** rather than cropping it into
@@ -224,8 +263,8 @@ window:**
 | | |
 |---|---|
 | CPU, 6 widgets, music playing, desktop in view | **0.68 %** of one core |
-| CPU, one of every kind (14), music playing | 1.47 % |
-| CPU, one of every kind, music paused | 0.62 % |
+| CPU, 14 widgets placed, music playing | 1.47 % |
+| CPU, 14 widgets placed, music paused | 0.62 % |
 | CPU, desktop behind a full-screen app | **0.00 %** — nothing ticks at all |
 | Memory, app alone | 71 MB |
 | Memory, 14 widgets of the same kind | 91 MB |

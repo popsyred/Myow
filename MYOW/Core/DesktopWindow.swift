@@ -36,6 +36,8 @@ final class ClickThroughView: NSView {
 final class DesktopWindow: NSPanel {
     private let index: Int
     private var container: ClickThroughView?
+    /// Watches the pointer only while this screen holds a widget with controls.
+    private var pointerMonitor: Any?
 
     init(screen: NSScreen, index: Int) {
         self.index = index
@@ -80,12 +82,16 @@ final class DesktopWindow: NSPanel {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(occlusionChanged), name: name, object: self)
         }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(hiddenChanged), name: .myowHiddenChanged, object: nil)
+
         for name in [Notification.Name.myowEditingChanged, .myowLayoutChanged] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(refreshHitRegions), name: name, object: nil)
         }
 
         refreshHitRegions()
+        if MainActor.assumeIsolated({ Store.shared.hidden }) { orderOut(nil) }
         // Deferred: reading occlusion here would drive SwiftUI updates from
         // inside the window's own initialisation.
         DispatchQueue.main.async { [weak self] in self?.occlusionChanged() }
@@ -96,7 +102,22 @@ final class DesktopWindow: NSPanel {
 
     /// The single biggest power win in the app: while the desktop is covered —
     /// which is most of the working day — nothing ticks at all.
+    @objc private func hiddenChanged() {
+        MainActor.assumeIsolated {
+            if Store.shared.hidden {
+                orderOut(nil)
+                // Ordering out doesn't always produce an occlusion change, and a
+                // hidden widget must not keep ticking.
+                Scheduler.shared.setVisible(false, for: ObjectIdentifier(self))
+            } else {
+                orderFrontRegardless()
+                occlusionChanged()
+            }
+        }
+    }
+
     @objc private func occlusionChanged() {
+        guard !MainActor.assumeIsolated({ Store.shared.hidden }) else { return }
         let showing = occlusionState.contains(.visible)
         MainActor.assumeIsolated {
             Scheduler.shared.setVisible(showing, for: ObjectIdentifier(self))
@@ -108,9 +129,55 @@ final class DesktopWindow: NSPanel {
     override func close() {
         MainActor.assumeIsolated {
             Scheduler.shared.setVisible(false, for: ObjectIdentifier(self))
+            if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
+            pointerMonitor = nil
         }
         NotificationCenter.default.removeObserver(self)
         super.close()
+    }
+
+    // MARK: - Letting the desktop through
+
+    /// Follows the pointer so the panel is interactive *only* over a widget's
+    /// controls.
+    ///
+    /// `hitTest` alone cannot do this. A window that does not set
+    /// `ignoresMouseEvents` is in the event chain for its whole frame, and
+    /// returning nil from `hitTest` simply discards the click — it is never
+    /// forwarded to the desktop behind. So a single Now Playing widget made an
+    /// entire screen's files and folders unclickable. The flag has to be off
+    /// except in the moments it is genuinely needed.
+    private func updatePointerMonitor() {
+        let needed = !(container?.liveRects.isEmpty ?? true)
+        if needed, pointerMonitor == nil {
+            // Event-driven, not polling, and only installed while a widget on
+            // this screen actually has controls.
+            pointerMonitor = NSEvent.addGlobalMonitorForEvents(
+                matching: [.mouseMoved, .leftMouseDragged]
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.followPointer() }
+            }
+        } else if !needed, let pointerMonitor {
+            NSEvent.removeMonitor(pointerMonitor)
+            self.pointerMonitor = nil
+        }
+    }
+
+    private func followPointer() {
+        guard !Store.shared.editing else { return }
+        guard let container, !container.liveRects.isEmpty else {
+            if !ignoresMouseEvents { ignoresMouseEvents = true }
+            return
+        }
+
+        // `mouseLocation` is global and bottom-left, the same convention the
+        // window frame and `liveRects` already use.
+        let pointer = NSEvent.mouseLocation
+        let local = CGPoint(x: pointer.x - frame.minX, y: pointer.y - frame.minY)
+        let overControls = frame.contains(pointer)
+            && container.liveRects.contains { $0.contains(local) }
+
+        if ignoresMouseEvents == overControls { ignoresMouseEvents = !overControls }
     }
 
     @objc private func refreshHitRegions() {
@@ -125,9 +192,11 @@ final class DesktopWindow: NSPanel {
                 return CGRect(x: placement.x, y: height - placement.y - box.height,
                               width: box.width, height: box.height)
             }
-            // With nothing interactive on this screen the panel goes fully
-            // click-through again, exactly as it behaved before controls existed.
-            ignoresMouseEvents = !Store.shared.editing && (container?.liveRects.isEmpty ?? true)
+            // Edit mode wants the whole panel; otherwise it starts transparent
+            // to the mouse and only opens up under an interactive widget.
+            ignoresMouseEvents = !Store.shared.editing
+            updatePointerMonitor()
+            followPointer()
         }
     }
 }

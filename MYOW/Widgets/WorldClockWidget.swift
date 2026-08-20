@@ -52,6 +52,7 @@ enum WorldClockWidget {
     static let kind = WidgetKind.of(
         "worldclock", "World Clock", icon: "globe",
         detail: "The time in another city, with the offset from yours.",
+        cadence: "Every minute", category: "Time",
         size: CGSize(width: 200, height: 110),
         model: { WorldClockModel() }
     ) { model in

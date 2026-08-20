@@ -23,7 +23,10 @@ struct WidgetChrome: ViewModifier {
     let editing: Bool
     var bare: Bool = false
 
-    private var radius: CGFloat { bare ? 13 : 18 }
+    private var radius: CGFloat {
+        let base = Theme.shared.radius
+        return bare ? base * 0.72 : base
+    }
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
     }
@@ -44,7 +47,9 @@ struct WidgetChrome: ViewModifier {
             } else {
                 content
                     .padding(Self.padding)
-                    .background(.regularMaterial, in: shape)
+                    // The material still does the blurring; the opacity only
+                    // decides how much wallpaper comes through it.
+                    .background(.regularMaterial.opacity(Theme.shared.cardOpacity), in: shape)
             }
         }
         .overlay {

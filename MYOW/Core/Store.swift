@@ -45,11 +45,61 @@ final class Store {
     /// Set from anywhere to open a widget's options sheet in the gallery.
     var configuring: Placement?
 
+    /// Hides every widget without removing them — for screen sharing, a
+    /// screenshot, or simply wanting the desktop back for an hour. Hidden
+    /// widgets are also fully suspended, so this costs nothing while it lasts.
+    var hidden = UserDefaults.standard.bool(forKey: "myow.hidden") {
+        didSet {
+            UserDefaults.standard.set(hidden, forKey: "myow.hidden")
+            NotificationCenter.default.post(name: .myowHiddenChanged, object: nil)
+        }
+    }
+
     var editing = false { didSet { NotificationCenter.default.post(name: .myowEditingChanged, object: nil) } }
 
     /// Built eagerly whenever placements change — never lazily from inside a
     /// SwiftUI body, which would mutate state during view update.
     private var models: [UUID: WidgetModel] = [:]
+
+    /// Saved arrangements, so a laptop desk and a docked desk can differ.
+    private var layoutsFolder: URL {
+        let url = file.deletingLastPathComponent().appendingPathComponent("Layouts", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    var savedLayouts: [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: layoutsFolder,
+                                                                  includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .sorted()
+    }
+
+    func saveLayout(named name: String) {
+        let clean = name.trimmingCharacters(in: .whitespaces)
+        guard !clean.isEmpty, let data = try? JSONEncoder().encode(placements) else { return }
+        try? data.write(to: layoutsFolder.appendingPathComponent("\(clean).json"), options: .atomic)
+    }
+
+    func deleteLayout(named name: String) {
+        try? FileManager.default.removeItem(at: layoutsFolder.appendingPathComponent("\(name).json"))
+    }
+
+    /// Swaps the whole desktop over. Models for widgets that are going away are
+    /// stopped properly rather than left running with nothing to draw into.
+    func applyLayout(named name: String) {
+        let url = layoutsFolder.appendingPathComponent("\(name).json")
+        guard let data = try? Data(contentsOf: url),
+              let saved = try? JSONDecoder().decode([Placement].self, from: data) else { return }
+
+        for model in models.values { Scheduler.shared.remove(model) }
+        models.removeAll()
+        placements = saved
+        reconcile()
+        placements.forEach(spawn)
+        save()
+    }
 
     private let file: URL = {
         let dir = FileManager.default
@@ -222,4 +272,5 @@ protocol Configurable: AnyObject {
 extension Notification.Name {
     static let myowEditingChanged = Notification.Name("myow.editing")
     static let myowLayoutChanged = Notification.Name("myow.layout")
+    static let myowHiddenChanged = Notification.Name("myow.hidden")
 }
